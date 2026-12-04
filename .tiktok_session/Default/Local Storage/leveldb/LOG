@@ -1,6 +1,0 @@
-2026/11/29-01:39:33.034 7958 Reusing MANIFEST C:\src\rp tahmin\.tiktok_session\Default\Local Storage\leveldb/MANIFEST-000001
-2026/11/29-01:39:33.036 7958 Recovering log #31
-2026/11/29-01:39:33.038 7958 Reusing old log C:\src\rp tahmin\.tiktok_session\Default\Local Storage\leveldb/000031.log 
-2026/11/29-01:40:33.050 7fc0 Level-0 table #35: started
-2026/11/29-01:40:33.056 7fc0 Level-0 table #35: 45417 bytes OK
-2026/11/29-01:40:33.059 7fc0 Delete type=0 #31

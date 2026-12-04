@@ -337,12 +337,8 @@ class RepostGameServer {
   Future<void> start() async {
     final envPort = int.tryParse(Platform.environment['PORT'] ?? '');
     final port = envPort ?? kServerPort;
-    // GÜVENLİK: Yönetim sunucusu yalnızca bu bilgisayardan erişilebilir (127.0.0.1).
-    // Bu sunucu giriş yapılmış TikTok tarayıcısını kontrol ettiği için asla ağa açılmamalı.
-    // Arkadaşlarla paylaşmak için `yayina-hazirla.bat` ile üretilen statik `dist/` klasörünü kullanın.
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
     server.autoCompress = true;
-    _listenPort = port;
     print('=============================================================');
     print('  TikTok Repost Tahmin Oyunu Sunucusu Başlatıldı!');
     print('  Tarayıcınızda açın: http://localhost:$port');
@@ -353,27 +349,25 @@ class RepostGameServer {
     }
   }
 
-  int _listenPort = kServerPort;
-
-  /// DNS-rebinding ve siteler arası istek (CSRF) saldırılarına karşı:
-  /// yalnızca localhost Host başlığı ve localhost Origin'den gelen isteklere izin verilir.
-  bool _isTrustedLocalRequest(HttpRequest req) {
-    final host = (req.headers.value('host') ?? '').toLowerCase();
-    final allowedHosts = {
-      'localhost:$_listenPort',
-      '127.0.0.1:$_listenPort',
-    };
-    if (!allowedHosts.contains(host)) return false;
-
+  /// Siteler arası istek (CSRF) koruması: Origin başlığı varsa Host ile eşleşmelidir.
+  bool _isAllowedOriginRequest(HttpRequest req) {
     final origin = req.headers.value('origin');
-    if (origin != null && origin.isNotEmpty) {
-      final allowedOrigins = {
-        'http://localhost:$_listenPort',
-        'http://127.0.0.1:$_listenPort',
-      };
-      if (!allowedOrigins.contains(origin.toLowerCase())) return false;
+    if (origin == null || origin.isEmpty || origin == 'null') return true;
+    try {
+      final originUri = Uri.parse(origin);
+      final hostHeader = (req.headers.value('x-forwarded-host') ??
+              req.headers.value('host') ??
+              '')
+          .split(',')
+          .first
+          .trim()
+          .toLowerCase();
+      if (hostHeader.isEmpty) return true;
+      final hostOnly = hostHeader.split(':').first;
+      return originUri.host.toLowerCase() == hostOnly;
+    } catch (_) {
+      return false;
     }
-    return true;
   }
 
   /// Oturum çerezlerinin yalnızca TikTok sunucularına gönderilmesini garanti eder.
@@ -390,7 +384,7 @@ class RepostGameServer {
   }
 
   Future<void> _handleRequest(HttpRequest req) async {
-    if (!_isTrustedLocalRequest(req)) {
+    if (!_isAllowedOriginRequest(req)) {
       req.response.statusCode = HttpStatus.forbidden;
       req.response.write('Forbidden');
       await req.response.close();
@@ -467,8 +461,23 @@ class RepostGameServer {
     if (path == '/api/auth/logout' && req.method == 'POST') {
       state['currentUser'] = null;
       state['cookiesHeader'] = '';
+      state['friends'] = <String, dynamic>{};
+      state['reposts'] = <String, dynamic>{};
+      (scrapeStatus['logs'] as List).clear();
       await saveState();
       await cdp.closeBrowser();
+      // Chrome profil çerezlerini de temizle ki sonraki açılışta eski hesaba otomatik girmesin
+      await Future.delayed(const Duration(milliseconds: 500));
+      try {
+        if (sessionDir.existsSync()) {
+          sessionDir.deleteSync(recursive: true);
+        }
+      } catch (_) {}
+      try {
+        if (!sessionDir.existsSync()) {
+          sessionDir.createSync(recursive: true);
+        }
+      } catch (_) {}
       _sendJson(req, {'ok': true});
       return;
     }
@@ -534,6 +543,11 @@ class RepostGameServer {
         await cdp.dispatchClick(x, y);
       } else if (action == 'mousedown') {
         await cdp.sendCommand('Input.dispatchMouseEvent', {
+          'type': 'mouseMoved',
+          'x': x,
+          'y': y,
+        });
+        await cdp.sendCommand('Input.dispatchMouseEvent', {
           'type': 'mousePressed',
           'x': x,
           'y': y,
@@ -555,6 +569,7 @@ class RepostGameServer {
           'x': x,
           'y': y,
           'button': 'left',
+          'buttons': 0,
           'clickCount': 1,
         });
       } else if (action == 'wheel') {
@@ -1949,6 +1964,24 @@ class CDPController {
   }
 
   String? _findInstalledBrowserExecutable() {
+    final envBin = Platform.environment['CHROME_BIN'] ?? '';
+    if (envBin.isNotEmpty && File(envBin).existsSync()) {
+      return envBin;
+    }
+
+    if (!Platform.isWindows) {
+      const linuxCandidates = [
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable',
+      ];
+      for (final path in linuxCandidates) {
+        if (File(path).existsSync()) return path;
+      }
+      return null;
+    }
+
     final localAppData = Platform.environment['LOCALAPPDATA'] ?? '';
     final programFiles =
         Platform.environment['ProgramFiles'] ?? r'C:\Program Files';
@@ -1984,14 +2017,15 @@ class CDPController {
     final exe = _findInstalledBrowserExecutable();
     if (exe == null) {
       throw Exception(
-          'Bilgisayarda Google Chrome veya Microsoft Edge bulunamadı.');
+          'Sistemde Google Chrome, Chromium veya Microsoft Edge bulunamadı.');
     }
 
     if (!alreadyRunning) {
-      print('[Tarayıcı] Görünür pencerede başlatılıyor: $exe');
-      // Windows'ta Dart ProcessStartMode.detached pencereyi SW_HIDE (gizli)
-      // başlattığı için PowerShell Start-Process -WindowStyle Normal kullanıyoruz.
-      final psCommand = '''
+      if (Platform.isWindows) {
+        print('[Tarayıcı] Görünür pencerede başlatılıyor: $exe');
+        // Windows'ta Dart ProcessStartMode.detached pencereyi SW_HIDE (gizli)
+        // başlattığı için PowerShell Start-Process -WindowStyle Normal kullanıyoruz.
+        final psCommand = '''
 \$argsList = @(
   '--remote-debugging-port=$port',
   '--user-data-dir="$sessionDir"',
@@ -2004,10 +2038,32 @@ class CDPController {
 )
 Start-Process -FilePath '$exe' -ArgumentList \$argsList -WindowStyle Normal
 ''';
-      await Process.run(
-        'powershell',
-        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCommand],
-      );
+        await Process.run(
+          'powershell',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCommand],
+        );
+      } else {
+        final hasDisplay =
+            (Platform.environment['DISPLAY'] ?? '').isNotEmpty;
+        print('[Tarayıcı] Linux/Sunucu modunda başlatılıyor: $exe');
+        _browserProcess = await Process.start(
+          exe,
+          [
+            '--remote-debugging-port=$port',
+            '--user-data-dir=$sessionDir',
+            '--no-first-run',
+            '--no-default-browser-check',
+            '--no-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-gpu',
+            '--disable-blink-features=AutomationControlled',
+            '--window-size=1150,820',
+            if (!hasDisplay) '--headless=new',
+            initialUrl,
+          ],
+          mode: ProcessStartMode.detached,
+        );
+      }
 
       // CDP portunun hazır olmasını bekle
       for (int i = 0; i < 25; i++) {
@@ -2042,12 +2098,13 @@ Start-Process -FilePath '$exe' -ArgumentList \$argsList -WindowStyle Normal
         }
         await sendCommand('Page.bringToFront', {});
 
-        // Windows seviyesinde pencereyi öne getir
-        await Process.run('powershell', [
-          '-NoProfile',
-          '-Command',
-          "(New-Object -ComObject WScript.Shell).AppActivate('TikTok') | Out-Null"
-        ]);
+        if (Platform.isWindows) {
+          await Process.run('powershell', [
+            '-NoProfile',
+            '-Command',
+            "(New-Object -ComObject WScript.Shell).AppActivate('TikTok') | Out-Null"
+          ]);
+        }
       } catch (e) {
         print('[Uyarı] Pencere öne getirilirken hata: $e');
       }

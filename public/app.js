@@ -3,12 +3,9 @@
  * İstemci Tarafı Uygulama ve Oyun Motoru
  */
 
-const IS_STATIC = Boolean(window.RP_STATIC);
-
 const state = {
   currentUser: null,
   friends: [],
-  staticReposts: {},
   totalReposts: 0,
   scrapeStatus: { isScraping: false },
   soundEnabled: true,
@@ -135,7 +132,6 @@ async function api(path, method = 'GET', body = null) {
 
 function getAvatarSrc(avatarUrl) {
   if (!avatarUrl) return '';
-  if (IS_STATIC) return avatarUrl;
   if (avatarUrl.startsWith('http')) {
     return `/api/media-proxy?url=${encodeURIComponent(avatarUrl)}`;
   }
@@ -167,60 +163,7 @@ function switchView(viewId) {
 // ==================== DURUM SENKRONİZASYONU ====================
 let lastFriendsSignature = '';
 
-async function loadStaticGameData() {
-  try {
-    const res = await fetch('game-data.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('game-data.json yüklenemedi');
-    const data = await res.json();
-    const friendsObj = data.friends || {};
-    const repostsObj = data.reposts || {};
-    state.staticReposts = repostsObj;
-    state.friends = Object.values(friendsObj)
-      .map((f) => {
-        const list = repostsObj[f.uniqueId] || [];
-        return {
-          uniqueId: f.uniqueId,
-          nickname: f.nickname || f.uniqueId,
-          avatar: f.avatar || '',
-          selected: true,
-          repostCount: list.length,
-        };
-      })
-      .sort((a, b) => b.repostCount - a.repostCount);
-    state.totalReposts = state.friends.reduce((s, f) => s + f.repostCount, 0);
-    renderStatsBanner();
-    renderFriendsGrid();
-  } catch (err) {
-    showToast('Oyun verileri yüklenemedi: ' + err.message);
-  }
-}
-
-function applyStaticModeUI() {
-  if (!IS_STATIC) return;
-  const hideSelectors = [
-    '#accountBadge',
-    '#stepLoginCard',
-    '.scrape-controls',
-    '#scrapeProgressBox',
-    '#btnFetchFollowing',
-    '.manual-add-bar',
-    '#btnClearFriendsList',
-    '.player-mode-switch',
-  ];
-  for (const sel of hideSelectors) {
-    document.querySelectorAll(sel).forEach((el) => el.classList.add('hidden'));
-  }
-  const lobbyCard = $('stepLoginCard')?.nextElementSibling;
-  const stepPill = lobbyCard?.querySelector('.step-pill');
-  if (stepPill) stepPill.textContent = 'OYUN AYARLARI';
-  const step2Pill = document.querySelector('.lobby-right .step-pill');
-  if (step2Pill) step2Pill.textContent = 'ARKADAŞ HAVUZU';
-}
-  if (IS_STATIC) {
-    renderStatsBanner();
-    renderFriendsGrid();
-    return;
-  }
+async function fetchStatus() {
   try {
     const data = await api('/api/status');
     if (!data.ok) return;
@@ -392,7 +335,7 @@ function renderFriendsGrid() {
             <div class="friend-handle">@${escapeHtml(f.uniqueId)}</div>
             <span class="repost-badge ${badgeClass}">${badgeText}</span>
           </div>
-          <div class="friend-actions ${IS_STATIC ? 'hidden' : ''}">
+          <div class="friend-actions">
             <button class="mini-action-btn refresh" data-action="refresh" data-uid="${escapeHtml(
               f.uniqueId
             )}" title="Sadece bu arkadaşın repostlarını çek">🔄</button>
@@ -423,13 +366,6 @@ function renderFriendsGrid() {
       }
 
       sfx.click();
-      if (IS_STATIC) {
-        const f = state.friends.find((x) => x.uniqueId === uid);
-        if (f) f.selected = !f.selected;
-        renderStatsBanner();
-        renderFriendsGrid();
-        return;
-      }
       await api('/api/friends/toggle', 'POST', { uniqueId: uid });
       await fetchStatus();
     });
@@ -492,53 +428,15 @@ function renderPartySetupChips() {
 }
 
 // ==================== OYUN MOTORU ====================
-function buildStaticPool() {
-  const activeFriends = [];
-  const merged = {};
-  for (const f of state.friends) {
-    if (!f.selected) continue;
-    const list = state.staticReposts[f.uniqueId] || [];
-    activeFriends.push({
-      uniqueId: f.uniqueId,
-      nickname: f.nickname || f.uniqueId,
-      avatar: f.avatar || '',
-      repostCount: list.length,
-    });
-    for (const raw of list) {
-      if (!raw || !raw.id) continue;
-      if (merged[raw.id]) {
-        if (!merged[raw.id].repostedBy.includes(f.uniqueId)) {
-          merged[raw.id].repostedBy.push(f.uniqueId);
-        }
-      } else {
-        merged[raw.id] = {
-          ...raw,
-          repostedBy: [f.uniqueId],
-          primaryFriend: f.uniqueId,
-        };
-      }
-    }
-  }
-  return { friends: activeFriends, items: Object.values(merged) };
-}
-
 async function startGame() {
-  let friends = [];
-  let items = [];
-
-  if (IS_STATIC) {
-    const pool = buildStaticPool();
-    friends = pool.friends;
-    items = pool.items;
-  } else {
-    const res = await api('/api/game/pool');
-    if (!res.ok) {
-      showToast('Oyun havuzu yüklenemedi.');
-      return;
-    }
-    friends = res.friends || [];
-    items = res.items || [];
+  const res = await api('/api/game/pool');
+  if (!res.ok) {
+    showToast('Oyun havuzu yüklenemedi.');
+    return;
   }
+
+  const friends = res.friends || [];
+  const items = res.items || [];
 
   if (friends.length < 2) {
     showToast('Oyunu başlatmak için en az 2 arkadaş seçmelisiniz!');
@@ -1164,14 +1062,9 @@ function finishGame() {
 
 // ==================== OLAY DİNLEYİCİLERİ (EVENT LISTENERS) ====================
 window.addEventListener('DOMContentLoaded', () => {
-  if (IS_STATIC) {
-    applyStaticModeUI();
-    loadStaticGameData();
-  } else {
-    // İlk durum yüklemesi ve periyodik yoklama
-    fetchStatus();
-    setInterval(fetchStatus, 2000);
-  }
+  // İlk durum yüklemesi ve periyodik yoklama
+  fetchStatus();
+  setInterval(fetchStatus, 2000);
 
   // Ses aç/kapat
   $('btnSoundToggle').addEventListener('click', () => {
@@ -1228,23 +1121,11 @@ window.addEventListener('DOMContentLoaded', () => {
   $('inputSearchFriends').addEventListener('input', renderFriendsGrid);
 
   $('btnSelectAllFriends').addEventListener('click', async () => {
-    if (IS_STATIC) {
-      state.friends.forEach((f) => (f.selected = true));
-      renderStatsBanner();
-      renderFriendsGrid();
-      return;
-    }
     await api('/api/friends/toggle', 'POST', { all: true });
     await fetchStatus();
   });
 
   $('btnDeselectAllFriends').addEventListener('click', async () => {
-    if (IS_STATIC) {
-      state.friends.forEach((f) => (f.selected = false));
-      renderStatsBanner();
-      renderFriendsGrid();
-      return;
-    }
     await api('/api/friends/toggle', 'POST', { all: false });
     await fetchStatus();
   });
@@ -1256,12 +1137,6 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   $('btnSelectReadyFriends').addEventListener('click', async () => {
-    if (IS_STATIC) {
-      state.friends.forEach((f) => (f.selected = (f.repostCount || 0) > 0));
-      renderStatsBanner();
-      renderFriendsGrid();
-      return;
-    }
     for (const f of state.friends) {
       const shouldSelect = (f.repostCount || 0) > 0;
       if (f.selected !== shouldSelect) {
@@ -1432,7 +1307,12 @@ async function openBrowserModal() {
   bmState.open = true;
   $('browserModal').classList.remove('hidden');
   $('bmLoading').classList.remove('hidden');
-  await api('/api/auth/open', 'POST');
+  const res = await api('/api/auth/open', 'POST');
+  if (!res.ok) {
+    showToast('Hata: ' + (res.error || 'TikTok penceresi açılamadı.'));
+    closeBrowserModal();
+    return;
+  }
   pollBrowserScreenLoop();
 }
 
@@ -1562,29 +1442,52 @@ function setupBrowserModalEvents() {
 
   const img = $('browserScreenImg');
   const wrap = $('browserViewportWrap');
+  let downStart = null;
+  let movedFar = false;
+  let inputChain = Promise.resolve();
 
-  img.addEventListener('mousedown', async (e) => {
+  function enqueueInput(payload) {
+    inputChain = inputChain
+      .then(() => api('/api/browser/input', 'POST', payload))
+      .catch(() => {});
+    return inputChain;
+  }
+
+  img.addEventListener('mousedown', (e) => {
     e.preventDefault();
     wrap.focus();
+    const coords = getRemoteCoords(e);
+    downStart = coords;
+    movedFar = false;
     bmState.isDragging = true;
-    const { x, y } = getRemoteCoords(e);
-    await api('/api/browser/input', 'POST', { action: 'mousedown', x, y });
   });
 
-  window.addEventListener('mousemove', async (e) => {
-    if (!bmState.open || !bmState.isDragging) return;
+  window.addEventListener('mousemove', (e) => {
+    if (!bmState.open || !bmState.isDragging || !downStart) return;
+    const coords = getRemoteCoords(e);
+    const dist = Math.hypot(coords.x - downStart.x, coords.y - downStart.y);
+    if (!movedFar && dist > 6) {
+      movedFar = true;
+      enqueueInput({ action: 'mousedown', x: downStart.x, y: downStart.y });
+    }
+    if (!movedFar) return;
     const now = Date.now();
     if (now - bmState.lastMoveTime < 75) return;
     bmState.lastMoveTime = now;
-    const { x, y } = getRemoteCoords(e);
-    await api('/api/browser/input', 'POST', { action: 'mousemove', x, y });
+    enqueueInput({ action: 'mousemove', x: coords.x, y: coords.y });
   });
 
-  window.addEventListener('mouseup', async (e) => {
+  window.addEventListener('mouseup', (e) => {
     if (!bmState.open || !bmState.isDragging) return;
     bmState.isDragging = false;
-    const { x, y } = getRemoteCoords(e);
-    await api('/api/browser/input', 'POST', { action: 'mouseup', x, y });
+    const coords = getRemoteCoords(e);
+    if (movedFar) {
+      enqueueInput({ action: 'mouseup', x: coords.x, y: coords.y });
+    } else {
+      enqueueInput({ action: 'click', x: coords.x, y: coords.y });
+    }
+    downStart = null;
+    movedFar = false;
   });
 
   img.addEventListener(
