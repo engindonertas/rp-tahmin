@@ -1,0 +1,5 @@
+# Hassas TikTok oturum ve yerel veri dosyalarini asla yayina/Git'e koyma
+.tiktok_session/
+data/
+dist/
+.dart_tool/
