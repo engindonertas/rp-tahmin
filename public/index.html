@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RP Tahmin — TikTok Repost Tahmin Oyunu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Arka Plan Efektleri -->
+  <div class="bg-glow bg-glow-cyan"></div>
+  <div class="bg-glow bg-glow-pink"></div>
+
+  <!-- ÜST BAR -->
+  <header class="topbar">
+    <div class="brand" id="brandLogo" title="Lobiye Dön">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 2l4 4-4 4"/>
+          <path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+          <path d="M7 22l-4-4 4-4"/>
+          <path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+        </svg>
+      </div>
+      <div>
+        <span class="brand-title">RP TAHMİN</span>
+        <span class="brand-sub">TikTok Repost Tahmin Oyunu</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div id="accountBadge" class="account-badge disconnected">
+        <span class="status-dot"></span>
+        <span id="accountBadgeText">TikTok Bağlı Değil</span>
+      </div>
+      <button id="btnSoundToggle" class="icon-btn" title="Ses Efektlerini Aç/Kapat">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== EKRAN 1: LOBİ & KURULUM ==================== -->
+    <section id="viewLobby" class="view active">
+      <div class="lobby-grid">
+        <!-- SOL SÜTUN: TIKTOK BAĞLANTISI & OYUN AYARLARI -->
+        <div class="lobby-left">
+          <!-- ADIM 1: TIKTOK HESAP BAĞLANTISI -->
+          <div class="card">
+            <div class="card-header">
+              <span class="step-pill">ADIM 1</span>
+              <h2>TikTok Hesabına Bağlan</h2>
+            </div>
+            <p class="card-desc">
+              Açılacak tarayıcı penceresinde TikTok hesabına giriş yap. Bu sayede takip ettiğin ve gizli hesap olan arkadaşlarının repostlarını görebilirsin.
+            </p>
+
+            <div id="connectedUserBox" class="connected-user-box hidden">
+              <img id="currentUserAvatar" class="user-avatar-lg" src="" alt="Avatar" />
+              <div class="connected-user-info">
+                <div class="connected-user-name" id="currentUserNickname">Kullanıcı</div>
+                <div class="connected-user-handle" id="currentUserHandle">@kullanici</div>
+              </div>
+              <button id="btnLogout" class="btn btn-ghost btn-sm" title="Oturumu Sıfırla">Çıkış</button>
+            </div>
+
+            <div class="btn-row">
+              <button id="btnOpenTikTok" class="btn btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                </svg>
+                TikTok Giriş Penceresini Aç
+              </button>
+              <button id="btnCheckAuth" class="btn btn-secondary">
+                Girişi Kontrol Et
+              </button>
+            </div>
+          </div>
+
+          <!-- ADIM 3: REPOSTLARI ÇEK & OYUN AYARLARI -->
+          <div class="card">
+            <div class="card-header">
+              <span class="step-pill">ADIM 3</span>
+              <h2>Repostları Hazırla & Ayarlar</h2>
+            </div>
+
+            <div class="stats-banner">
+              <div class="stat-item">
+                <span class="stat-val" id="statSelectedFriends">0</span>
+                <span class="stat-lbl">Seçili Arkadaş</span>
+              </div>
+              <div class="stat-divider"></div>
+              <div class="stat-item">
+                <span class="stat-val" id="statReadyFriends">0</span>
+                <span class="stat-lbl">Repostu Hazır Kişi</span>
+              </div>
+              <div class="stat-divider"></div>
+              <div class="stat-item">
+                <span class="stat-val" id="statTotalReposts">0</span>
+                <span class="stat-lbl">Toplam Repost</span>
+              </div>
+            </div>
+
+            <div class="scrape-controls">
+              <div class="form-row">
+                <label for="selectScrapeDepth">Kişi Başı Tarama Derinliği:</label>
+                <select id="selectScrapeDepth" class="input-select">
+                  <option value="2">Hızlı (~25-35 Repost)</option>
+                  <option value="4" selected>Normal (~50-70 Repost)</option>
+                  <option value="8">Derin (~100+ Repost)</option>
+                </select>
+              </div>
+              <div class="btn-row">
+                <button id="btnScrapeMissing" class="btn btn-cyan">
+                  ⚡ Sadece Eksik Olanları Çek
+                </button>
+                <button id="btnScrapeAllSelected" class="btn btn-secondary">
+                  🔄 Seçililerin Tümünü Yenile
+                </button>
+              </div>
+            </div>
+
+            <!-- CANLI TARAMA İLERLEME KUTUSU -->
+            <div id="scrapeProgressBox" class="scrape-progress-box hidden">
+              <div class="scrape-progress-header">
+                <span id="scrapeProgressTitle">Taranıyor...</span>
+                <button id="btnStopScrape" class="btn btn-danger btn-xs">Durdur</button>
+              </div>
+              <div class="progress-track">
+                <div id="scrapeProgressBar" class="progress-fill" style="width: 0%"></div>
+              </div>
+              <div id="scrapeLogs" class="scrape-logs"></div>
+            </div>
+
+            <hr class="divider" />
+
+            <!-- OYUN AYARLARI -->
+            <div class="settings-grid">
+              <div class="setting-field">
+                <label for="settingRounds">Tur Sayısı</label>
+                <select id="settingRounds" class="input-select">
+                  <option value="5">5 Tur (Hızlı)</option>
+                  <option value="10" selected>10 Tur (Standart)</option>
+                  <option value="15">15 Tur</option>
+                  <option value="20">20 Tur (Uzun)</option>
+                  <option value="999">Sonsuz Mod</option>
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label for="settingTimer">Tur Süresi</label>
+                <select id="settingTimer" class="input-select">
+                  <option value="0" selected>Süresiz (Rahat)</option>
+                  <option value="15">15 Saniye</option>
+                  <option value="30">30 Saniye</option>
+                  <option value="45">45 Saniye</option>
+                  <option value="60">60 Saniye</option>
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label for="settingChoiceCount">Seçenek Gösterimi</label>
+                <select id="settingChoiceCount" class="input-select">
+                  <option value="0" selected>Tüm Seçili Arkadaşlar</option>
+                  <option value="4">4 Şıklı (Çoktan Seçmeli)</option>
+                  <option value="6">6 Şıklı</option>
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label for="settingGameMode">Oynanış Modu</label>
+                <select id="settingGameMode" class="input-select">
+                  <option value="solo" selected>Tek Tıkla Tahmin (Ortak Skor)</option>
+                  <option value="party">Arkadaş Grubu Kapışması (Çoklu Oyuncu)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- ÇOKLU OYUNCU (PARTY) İSİM EKLEME KUTUSU -->
+            <div id="partyPlayersSetup" class="party-setup-box hidden">
+              <label>Oyunu Oynayan Arkadaşlar (Skor Tablosu İçin):</label>
+              <div class="input-group">
+                <input type="text" id="inputPartyPlayer" class="input-text" placeholder="Oyuncu adı ekle (örn: Ömer, Ahmet)..." />
+                <button id="btnAddPartyPlayer" class="btn btn-secondary btn-sm">+ Oyuncu Ekle</button>
+              </div>
+              <div id="partyPlayersChips" class="chips-list"></div>
+            </div>
+
+            <button id="btnStartGame" class="btn btn-start-game">
+              🎮 OYUNU BAŞLAT
+            </button>
+          </div>
+        </div>
+
+        <!-- SAĞ SÜTUN: ADIM 2 - ARKADAŞ HAVUZU -->
+        <div class="lobby-right">
+          <div class="card friends-card">
+            <div class="card-header-split">
+              <div>
+                <span class="step-pill">ADIM 2</span>
+                <h2>Oyuna Dahil Edilecek Arkadaşların</h2>
+              </div>
+              <button id="btnFetchFollowing" class="btn btn-cyan btn-sm">
+                📥 Sadece Takip Ettiklerimi Çek
+              </button>
+            </div>
+
+            <!-- MANUEL KULLANICI EKLEME -->
+            <div class="manual-add-bar">
+              <input
+                type="text"
+                id="inputManualUsername"
+                class="input-text"
+                placeholder="@kullaniciadi veya TikTok profil linki yazın (birden fazla için virgül/boşluk)..."
+              />
+              <button id="btnAddManualFriend" class="btn btn-primary">
+                + Ekle
+              </button>
+            </div>
+
+            <!-- FİLTRE VE TOPLU SEÇİM -->
+            <div class="friends-toolbar">
+              <input
+                type="text"
+                id="inputSearchFriends"
+                class="input-text input-sm"
+                placeholder="🔍 Arkadaşlarda ara..."
+              />
+              <div class="toolbar-btns">
+                <button id="btnSelectAllFriends" class="btn btn-ghost btn-xs">Tümünü Seç</button>
+                <button id="btnSelectReadyFriends" class="btn btn-ghost btn-xs">Repostu Olanları Seç</button>
+                <button id="btnDeselectAllFriends" class="btn btn-ghost btn-xs">Seçimi Kaldır</button>
+                <button id="btnClearFriendsList" class="btn btn-danger btn-xs" title="Listedeki tüm kişileri sil">🗑️ Listeyi Sıfırla</button>
+              </div>
+            </div>
+
+            <!-- ARKADAŞ LİSTESİ GRİD -->
+            <div id="friendsGrid" class="friends-grid">
+              <div class="empty-state">
+                <div class="empty-icon">👥</div>
+                <h3>Henüz Arkadaş Eklenmedi</h3>
+                <p>
+                  "Takip Ettiklerimi / Arkadaşlarımı Çek" butonuna tıklayarak TikTok hesabından otomatik çekebilir veya yukarıdaki kutudan @kullaniciadi yazarak manuel ekleyebilirsin.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== EKRAN 2: OYUN SAHNESİ ==================== -->
+    <section id="viewGame" class="view">
+      <!-- OYUN ÜST BİLGİ BARI -->
+      <div class="game-hud">
+        <div class="hud-left">
+          <button id="btnExitToLobby" class="btn btn-ghost btn-sm">← Lobiye Dön</button>
+          <div class="hud-pill">
+            <span>TUR</span>
+            <strong id="hudRound">1 / 10</strong>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="hudTimerBox" class="hud-timer hidden">
+            ⏱️ <span id="hudTimerValue">30</span>s
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-pill hud-score">
+            <span>SKOR</span>
+            <strong id="hudScore">0</strong>
+          </div>
+          <div class="hud-pill hud-streak">
+            <span>SERİ</span>
+            <strong id="hudStreak">🔥 0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-layout">
+        <!-- SOL: TIKTOK VİDEO / FOTOĞRAF ÇERÇEVESİ -->
+        <div class="player-column">
+          <div class="phone-frame">
+            <!-- Oynatıcı Üst Kontrolleri -->
+            <div class="phone-topbar">
+              <span class="repost-tag">🔁 KİM REPOSTLADI?</span>
+              <div class="player-mode-switch">
+                <button id="btnSwitchPlayerMode" class="btn-chip" title="Video açılmazsa TikTok Embed oynatıcısına geç">
+                  🔄 Oynatıcı Değiştir
+                </button>
+              </div>
+            </div>
+
+            <!-- 1. Özel HTML5 Video Oynatıcı -->
+            <div id="customVideoContainer" class="media-stage">
+              <video
+                id="repostVideo"
+                class="repost-video"
+                playsinline
+                loop
+                 preload="auto"
+              ></video>
+              <div id="videoLoadingOverlay" class="media-overlay">
+                <div class="spinner"></div>
+                <span>Repost yükleniyor...</span>
+              </div>
+              <div id="videoPlayOverlay" class="media-overlay hidden clickable">
+                <div class="big-play-btn">▶</div>
+              </div>
+              <div class="video-controls-bar">
+                <button id="btnVideoPlayPause" class="vc-btn" title="Oynat/Duraklat">⏸</button>
+                <input type="range" id="videoProgress" class="vc-progress" min="0" max="100" value="0" />
+                <button id="btnVideoMute" class="vc-btn" title="Sesi Aç/Kapat">🔊</button>
+              </div>
+            </div>
+
+            <!-- 2. Fotoğraf Galerisi (Photo Mode) Oynatıcı -->
+            <div id="photoCarouselContainer" class="media-stage hidden">
+              <img id="carouselImage" class="carousel-image" src="" alt="Repost Fotoğrafı" />
+              <button id="btnPrevPhoto" class="carousel-nav prev">❮</button>
+              <button id="btnNextPhoto" class="carousel-nav next">❯</button>
+              <div id="carouselCounter" class="carousel-counter">1 / 1</div>
+              <audio id="carouselAudio" loop></audio>
+            </div>
+
+            <!-- 3. TikTok Resmi Embed Iframe Yedek Oynatıcı -->
+            <div id="embedIframeContainer" class="media-stage hidden">
+              <iframe
+                id="tiktokEmbedIframe"
+                class="tiktok-iframe"
+                src=""
+                allow="autoplay; encrypted-media; fullscreen"
+                allowfullscreen
+              ></iframe>
+            </div>
+
+            <!-- İpucu / Orijinal İçerik Bilgisi Katmanı -->
+            <div id="videoHintOverlay" class="video-hint-overlay hidden">
+              <div class="hint-author" id="hintAuthor">@orijinal_uretici</div>
+              <div class="hint-desc" id="hintDesc">Video açıklaması...</div>
+            </div>
+          </div>
+
+          <!-- Alt Joker & İpucu Butonları -->
+          <div class="joker-bar">
+            <button id="btnJokerFifty" class="btn btn-secondary btn-sm">
+              ✂️ 50/50 Yarı Yarıya Joker
+            </button>
+            <button id="btnJokerHint" class="btn btn-secondary btn-sm">
+              💡 İpucu (Açıklamayı Göster)
+            </button>
+            <a id="btnOpenOnTikTok" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+              ↗ TikTok'ta Aç
+            </a>
+          </div>
+        </div>
+
+        <!-- SAĞ: TAHMİN SEÇENEKLERİ & SONUÇ KARTI -->
+        <div class="guess-column">
+          <div class="card guess-card">
+            <div class="guess-header">
+              <h2 id="guessPromptTitle">Bu videoyu hangi arkadaşın repostladı?</h2>
+              <p id="guessPromptSub">Tahmin etmek için arkadaşının kartına tıkla!</p>
+            </div>
+
+            <!-- ÇOKLU OYUNCU (PARTY) SEÇİM BARI -->
+            <div id="partyTurnBar" class="party-turn-bar hidden">
+              <div class="party-turn-label">Oyuncuların Tahminleri (Önce oyuncuyu, sonra tahminini seçin):</div>
+              <div id="partyActivePlayers" class="party-active-players"></div>
+              <button id="btnRevealPartyAnswer" class="btn btn-primary btn-sm">
+                ✨ Cevabı Açıkla!
+              </button>
+            </div>
+
+            <!-- ARKADAŞ SEÇENEKLERİ GRİD -->
+            <div id="choicesGrid" class="choices-grid"></div>
+
+            <!-- CEVAP AÇIKLANDIĞINDA GÖSTERİLEN SONUÇ KUTUSU -->
+            <div id="roundResultBox" class="round-result-box hidden">
+              <div class="result-banner" id="resultBanner">
+                <div class="result-icon" id="resultIcon">🎉</div>
+                <div class="result-text-wrap">
+                  <h3 id="resultHeadline">Doğru Tahmin!</h3>
+                  <p id="resultSubline">Bu videoyu @arkadas repostlamıştı.</p>
+                </div>
+              </div>
+
+              <div class="result-actions">
+                <button id="btnNextRound" class="btn btn-primary btn-lg">
+                  Sonraki Tur ➔
+                </button>
+              </div>
+            </div>
+
+            <!-- ÇOKLU OYUNCU CANLI SKOR TABLOSU -->
+            <div id="partyLiveScoreboard" class="party-scoreboard hidden">
+              <h3>🏆 Canlı Skor Tablosu</h3>
+              <div id="partyScoreList" class="party-score-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== EKRAN 3: OYUN SONU ÖZETİ ==================== -->
+    <section id="viewSummary" class="view">
+      <div class="card summary-card">
+        <div class="summary-hero">
+          <div class="summary-trophy">🏆</div>
+          <h1>Oyun Tamamlandı!</h1>
+          <p id="summarySubtitle">Harika bir repost tahmin serisiydi!</p>
+        </div>
+
+        <div class="summary-stats-grid">
+          <div class="summary-stat-box">
+            <span class="s-val" id="sumTotalScore">0</span>
+            <span class="s-lbl">Toplam Puan</span>
+          </div>
+          <div class="summary-stat-box">
+            <span class="s-val" id="sumCorrectCount">0 / 0</span>
+            <span class="s-lbl">Doğru Tahmin</span>
+          </div>
+          <div class="summary-stat-box">
+            <span class="s-val" id="sumBestStreak">🔥 0</span>
+            <span class="s-lbl">En İyi Seri</span>
+          </div>
+        </div>
+
+        <!-- Çoklu Oyuncu Sıralaması -->
+        <div id="summaryPartyLeaderboard" class="summary-leaderboard hidden">
+          <h2>🏅 Oyuncu Sıralaması</h2>
+          <div id="summaryPartyList" class="party-score-list"></div>
+        </div>
+
+        <div class="summary-actions">
+          <button id="btnPlayAgain" class="btn btn-start-game">
+            🔄 Aynı Havuzla Tekrar Oyna
+          </button>
+          <button id="btnBackToLobbyFromSummary" class="btn btn-secondary">
+            ⚙️ Lobiye & Arkadaş Seçimine Dön
+          </button>
+        </div>
+
+        <div class="history-section">
+          <h2>🎬 Bu Oyunda Çıkan Repostlar</h2>
+          <div id="roundHistoryList" class="history-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- UYGULAMA İÇİ CANLI TIKTOK TARAYICI MODALI -->
+  <div id="browserModal" class="browser-modal hidden">
+    <div class="browser-modal-content">
+      <div class="browser-modal-header">
+        <div class="bm-title">
+          <span class="status-dot green"></span>
+          <strong>TikTok Hesap Girişi (Canlı Ekran)</strong>
+          <span id="bmCurrentUrl" class="bm-url">https://www.tiktok.com/login</span>
+        </div>
+        <div class="bm-actions">
+          <button id="btnBmQrLogin" class="btn btn-cyan btn-xs">📱 QR Kod ile Giriş</button>
+          <button id="btnBmEmailLogin" class="btn btn-secondary btn-xs">🔑 Kullanıcı Adı / Şifre</button>
+          <button id="btnBmVerify" class="btn btn-primary btn-xs">✅ Girişi Doğrula</button>
+          <button id="btnBmClose" class="btn btn-ghost btn-xs">✕ Kapat</button>
+        </div>
+      </div>
+
+      <!-- Klavye / Metin Gönderme Yardımcı Çubuğu -->
+      <div class="browser-modal-toolbar">
+        <input
+          type="text"
+          id="inputBmText"
+          class="input-text input-sm"
+          placeholder="Ekranda bir kutuya tıkladıktan sonra buraya yazıp 'Gönder'e basabilirsiniz (veya doğrudan ekrana tıklayıp klavyeyle yazın)..."
+        />
+        <button id="btnBmSendText" class="btn btn-secondary btn-xs">Yazıyı Gönder</button>
+        <button id="btnBmBackspace" class="btn btn-ghost btn-xs" title="Sil (Backspace)">⌫ Sil</button>
+        <button id="btnBmEnter" class="btn btn-ghost btn-xs" title="Enter">↵ Enter</button>
+      </div>
+
+      <!-- Canlı Etkileşimli Ekran Görüntüsü -->
+      <div id="browserViewportWrap" class="browser-viewport-wrap" tabindex="0">
+        <div id="bmLoading" class="bm-loading">
+          <div class="spinner"></div>
+          <span>TikTok ekranı bağlanıyor...</span>
+        </div>
+        <img id="browserScreenImg" class="browser-screen-img" alt="Canlı TikTok Ekranı" draggable="false" />
+      </div>
+
+      <div class="browser-modal-footer">
+        <span>💡 İpucu: En hızlı giriş için <b>"📱 QR Kod ile Giriş"</b> butonuna basıp telefonunuzdaki TikTok uygulamasıyla ekrandaki QR kodu okutabilirsiniz. Ekrana fareyle tıklayabilir ve kaydırabilirsiniz.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- BİLDİRİM TOAST KONTEYNERİ -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
+
